@@ -18,12 +18,26 @@ def get_llm(model: str | None = None, temperature: float = 0.0):
     """Create an LLM client from environment configuration.
 
     Checks for API keys in this order:
-    1. GEMINI_API_KEY → ChatGoogleGenerativeAI
-    2. OPENAI_API_KEY → ChatOpenAI
-    3. ANTHROPIC_API_KEY → ChatAnthropic
+    1. OPENROUTER_API_KEY → ChatOpenAI with openrouter base
+    2. GEMINI_API_KEY → ChatGoogleGenerativeAI
+    3. OPENAI_API_KEY → ChatOpenAI
+    4. ANTHROPIC_API_KEY → ChatAnthropic
 
     Override model with the `model` parameter or LLM_MODEL env var.
     """
+    if os.getenv("OPENROUTER_API_KEY"):
+        try:
+            from langchain_openai import ChatOpenAI
+        except ImportError as exc:
+            raise RuntimeError("Install: pip install langchain-openai") from exc
+        return ChatOpenAI(
+            model=model or os.getenv("LLM_MODEL", "google/gemini-2.5-flash"),
+            openai_api_key=os.getenv("OPENROUTER_API_KEY"),
+            openai_api_base="https://openrouter.ai/api/v1",
+            temperature=temperature,
+            max_tokens=1000,
+        )
+
     if os.getenv("GEMINI_API_KEY"):
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
@@ -56,6 +70,6 @@ def get_llm(model: str | None = None, temperature: float = 0.0):
         )
 
     raise RuntimeError(
-        "No LLM API key found. Set GEMINI_API_KEY, OPENAI_API_KEY, or ANTHROPIC_API_KEY in .env\n"
+        "No LLM API key found. Set GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, or OPENROUTER_API_KEY in .env\n"
         "See .env.example for configuration."
     )
